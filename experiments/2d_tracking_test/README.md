@@ -219,6 +219,62 @@ that person visibly "changes color" at that frame rather than silently continuin
 as if nothing happened — the identity switch found above is visible directly in
 the Blender scene, not just in the frame-count table.
 
+### Round 4b: re-cut the clip to rule out leading footage, found something worse instead
+
+Hypothesis going in: the 4-ID result was caused by a leftover previous
+interaction bleeding into the first ~1.5s of the 0:31-0:39 cut. Re-cut to
+0:32.5-0:39 (`clip3_soto_makikomi_325_39.mp4`, 162 frames) and reran — **the
+hypothesis didn't hold**. Still 4 distinct IDs (`[1, 2, 3, 7]`), and accuracy was
+if anything slightly worse (77/162 = 47.5% two-person frames). Confirmed via
+`docker run` again too (identical 77/162 result, 3m35s) — Docker vs. native
+parity continues to hold.
+
+Traced each ID's frame range and found something more interesting than a simple
+"dropped and reacquired" story:
+
+| ID | Frames present |
+|---|---|
+| 1 | 0-99 |
+| 2 | 24 only |
+| 3 | 27-121 |
+| 7 | 101-161 |
+
+Frames 85-98 collapse to a single detection (both judoka fully merged into one
+bounding box — the wrap). Checking hip-center position frame-by-frame through the
+merge/split (frames 96-103): the "id 3" label's own trajectory drifts smoothly
+from (349,206) at frame 96 to (365,230) at frame 98 — then at frame 99 **jumps
+~70px** to a completely different position (309,189) in a single frame, while a
+reactivated "id 1" appears *right where id 3's smooth trajectory left off*
+(18px away). That's not a clean drop-and-reacquire; it's ByteTrack's motion-based
+matching **swapping which physical person the label "3" refers to** at the exact
+moment the merged blob splits back into two detections — a worse failure mode
+than losing an ID, since it happens silently with no gap to signal that anything
+went wrong.
+
+Confirmed against the actual footage (not just the position data) which physical
+person is which, and hand-corrected the labels with `fix_id_swap.py`:
+
+- old id 1 (frames 0-99), old id 3 *for frames ≥101* (101-121) → person **"1"**
+- old id 2 (frame 24), old id 3 *for frames <101* (27-100), old id 7 (101-161)
+  → person **"2"**
+
+This is a one-off, hand-verified fix specific to this clip's specific swap, not
+a general algorithm — documented as such in the script. A real pipeline would
+need actual re-identification (e.g. appearance/embedding-based re-ID) to catch
+this kind of swap automatically; ByteTrack here only uses motion/IOU matching,
+which is exactly why a full-occlusion merge-then-split can fool it. Re-rendered
+the video from the corrected JSON (`render_from_keypoints.py`, draws overlays
+from saved keypoints instead of live inference) and rebuilt the Blender scene
+(`clip3b_corrected_video.mp4`, `clip3b_corrected_skeleton.blend`) — both now show
+2 consistent, non-flickering identities for the whole clip.
+
+**Takeaway:** the two-person occlusion problem isn't just "sometimes drops to 1
+detection" (bad enough on its own) — full occlusion followed by re-separation can
+silently swap which label refers to which person, with no signal in the frame-count
+stats alone that it happened. Any real pipeline built on this tracker needs either
+a re-ID step or manual QA on clips with a full-merge event, not just a check that
+track-ID *count* stayed at 2.
+
 ## Sending the YOLO result into Blender
 
 `export_keypoints.py` dumps YOLO's raw per-frame, per-track 2D keypoints (pixel x, y,

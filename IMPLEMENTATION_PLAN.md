@@ -55,6 +55,22 @@ biggest unknown. Do not proceed to venue/hardware spend until this is answered.
       36s) — confirms the container is correctness-neutral, only slower
       (CPU-only, no MPS passthrough, as already documented). Full writeup:
       `experiments/2d_tracking_test/README.md`.
+- [x] **Round 4b: traced the identity switch and found something worse than
+      expected.** Re-cutting the clip to rule out a leading-footage artifact
+      didn't fix it (still 4 IDs) — but tracing hip-center position frame by
+      frame through the merge/split revealed ByteTrack doesn't just *drop and
+      reacquire* an ID after full occlusion, it can **silently swap which
+      physical person a label refers to** the instant a merged blob splits back
+      into two detections (one label's trajectory jumps ~70px in a single frame
+      while another label picks up the smooth continuation). This is worse than
+      a gap: nothing in the frame-count stats signals it happened. Hand-corrected
+      this specific clip's labels against the source footage
+      (`experiments/2d_tracking_test/fix_id_swap.py`) to confirm the diagnosis.
+      **Implication for the real pipeline: a re-ID step (e.g. appearance/
+      embedding matching, not just motion/IOU) is likely required, not optional,
+      for any clip with a full-occlusion merge event** — a per-frame ID-count
+      check alone isn't enough to catch this failure mode. Full writeup:
+      `experiments/2d_tracking_test/README.md`.
 - [ ] Install FreeMoCap from the vendored clone (`freemocap/`) on the dev machine,
       following its README quickstart (`pip install -e .`, Python 3.12 conda env).
 - [ ] Run the stock single-camera / webcam demo to confirm the toolchain works at all
@@ -252,6 +268,7 @@ gives usable results:
 | Two-person tracking may not separate/track grappling judoka reliably | Core to whether this POC is viable at all for judo (vs. solo drills only) | Phase 0 spike, before any hardware spend; see [Fallback options](#fallback-options-if-two-person-tracking-fails) |
 | Fast throws (< 1s) at low fps → motion blur / missed frames | Loses exactly the moment (kuzushi → throw) coaches most want to study | Use 60fps+ cameras; validate in Phase 0 |
 | Occlusion during clinch/groundwork | Missing keypoints = broken/jittery skeleton segments | 3-4 camera angles instead of 2; camera placement planning |
+| Silent identity swap after a full-occlusion merge (not just a dropped ID — confirmed in Round 4b, see Phase 0) | Two people's tracked trajectories can get crossed with no signal in per-frame stats that it happened; corrupts any downstream analysis silently | Add a re-ID step (appearance/embedding matching) for clips with a full-merge event, not just an ID-count check; manual QA on any clip where detections drop to 1 person for a stretch |
 | Capture volume vs. mat size | Judo drills can range widely; players may exit tracked volume | Tape/mark a target volume; brief participants; accept technique-specific volume choices (e.g. throws only, not full randori, for v1) |
 | Calibration drift | Any camera bump invalidates the whole session's 3D data | Rigid tripods; recalibrate every session; sanity-check reprojection error before recording |
 | USB bandwidth with 3-4+ cameras | Dropped frames / desync ruin triangulation | Test full camera count together before shoot day; powered hub |
