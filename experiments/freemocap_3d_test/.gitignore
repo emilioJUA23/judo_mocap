@@ -1,0 +1,10 @@
+.venv
+.venv/
+*.mp4
+*.zip
+*.pt
+*.blend
+*.blend1
+*.json
+*.png
+extracted/
