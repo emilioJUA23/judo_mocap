@@ -28,10 +28,46 @@ biggest unknown. Do not proceed to venue/hardware spend until this is answered.
       - both skeletons are tracked and stay correctly assigned (not swapped) when
         the two people cross/occlude each other,
       - tracking quality degrades badly when one body is partially behind the other.
-- [ ] Decision point: if two-person tracking is unusable, evaluate fallback options
-      (e.g., tracking each judoka in a separate short clip performing solo drills,
-      or accepting degraded groundwork/contact fidelity while trusting standing
-      throw entries) **before** committing to the full camera rig and dojo time.
+- [ ] Decision point: if two-person tracking is unusable, work through the fallback
+      options below, **in order**, before committing to the full camera rig and dojo
+      time.
+
+### Fallback options if two-person tracking fails
+
+Try these roughly in order of increasing cost/complexity — stop as soon as one
+gives usable results:
+
+1. **Swap the 2D pose tracker, keep the rest of the FreeMoCap pipeline.**
+   The likely weak link is `skellytracker`'s MediaPipe-based 2D tracking, not the
+   calibration/triangulation stack (`aniposelib`) around it. MediaPipe Pose is
+   fundamentally single-person per detection region and wasn't built to ID two
+   overlapping bodies. Multi-person-native 2D pose models (e.g. RTMPose,
+   YOLO-pose, AlphaPose) track and assign IDs to multiple people per frame out of
+   the box. If `skellytracker` can be pointed at a different tracker/model (or the
+   2D keypoints can be produced upstream and fed into `aniposelib` directly,
+   bypassing `skellytracker`), this fixes the core problem with the *same*
+   cameras and *no new hardware spend*. Cost: real engineering time to patch/
+   integrate; still markerless so still has generic occlusion limits (not to
+   mention swapping trackers may need its own calibration/format work).
+2. **Scope down to standing techniques only.** Restrict capture to kuzushi/entries
+   where bodies aren't yet fully merged (before the throw commits), and treat
+   groundwork/clinch fighting as out of scope for v1. No new cost, but narrows
+   what the POC actually proves — may still be enough to be useful to a coach.
+3. **Wearable IMU motion capture** (e.g. Xsens, Rokoko, Perception Neuron). Each
+   judoka wears a sensor suit; tracking is per-person and physically immune to
+   visual occlusion, so grip fighting/groundwork stop being a problem by
+   construction. This is the most reliable technical fix for judo specifically.
+   Cost: real hardware spend (suits commonly run low-thousands to tens of
+   thousands of dollars each), a suit worn under/over a judogi may be impractical
+   during live grappling (bulk, sensor damage risk, judoka comfort/safety), and
+   it's no longer a "just point cameras at it" POC — different equipment,
+   different session logistics, different vendor SDK to integrate.
+4. **Commercial markerless mocap built for multi-person/sports** (e.g. Theia3D,
+   Move.ai). Already validated for contact/multi-person scenarios, so lower
+   engineering risk than patching FreeMoCap ourselves. Cost: licensing fees,
+   less control over the pipeline, vendor lock-in — cuts against the "free/open"
+   framing of this POC, so treat as a last resort or a v2 decision once we know
+   the open-source path is truly a dead end.
 
 ---
 
@@ -170,7 +206,7 @@ biggest unknown. Do not proceed to venue/hardware spend until this is answered.
 
 | Risk | Why it matters | Mitigation / next step |
 |---|---|---|
-| Two-person tracking may not separate/track grappling judoka reliably | Core to whether this POC is viable at all for judo (vs. solo drills only) | Phase 0 spike, before any hardware spend |
+| Two-person tracking may not separate/track grappling judoka reliably | Core to whether this POC is viable at all for judo (vs. solo drills only) | Phase 0 spike, before any hardware spend; see [Fallback options](#fallback-options-if-two-person-tracking-fails) |
 | Fast throws (< 1s) at low fps → motion blur / missed frames | Loses exactly the moment (kuzushi → throw) coaches most want to study | Use 60fps+ cameras; validate in Phase 0 |
 | Occlusion during clinch/groundwork | Missing keypoints = broken/jittery skeleton segments | 3-4 camera angles instead of 2; camera placement planning |
 | Capture volume vs. mat size | Judo drills can range widely; players may exit tracked volume | Tape/mark a target volume; brief participants; accept technique-specific volume choices (e.g. throws only, not full randori, for v1) |
