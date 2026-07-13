@@ -193,14 +193,69 @@ viewport shading to Material Preview (top-right sphere icon, or `Z` menu) to see
 magenta (person 1) / orange (person 2) coloring — default Solid shading won't show
 material colors.
 
-## Reproducing
+## Reproducing (native venv)
 
 ```
 cd experiments/2d_tracking_test
-python3.13 -m venv .venv && .venv/bin/pip install mediapipe opencv-python
+python3.13 -m venv .venv && .venv/bin/pip install mediapipe opencv-python ultralytics yt-dlp
 # download pose_landmarker_full.task (see track_2person.py header for URL)
 .venv/bin/python track_2person.py <clip.mp4> <output_annotated.mp4>
+.venv/bin/python track_2person_yolo.py <clip.mp4> <output_annotated.mp4>
 ```
 
-Video files, extracted frames, the downloaded model, and the venv are not committed
-(see `.gitignore`) — only the script and this write-up.
+Video files, extracted frames, downloaded models, and the venv are not committed
+(see `.gitignore`) — only the scripts and this write-up.
+
+## Dockerized version
+
+A lot got installed directly on the host machine over the course of this spike
+(Homebrew ffmpeg/yt-dlp/Blender, a Python venv with mediapipe/opencv/ultralytics/
+torch, ~250MB of downloaded model weights). `Dockerfile` packages the tracking
+side of that (not Blender — see below) into a portable, reproducible image, so
+this doesn't only work on "this Mac, as currently configured."
+
+**What's in the image:** Python 3.12, `ffmpeg`, `yt-dlp`, and pinned
+`mediapipe`/`ultralytics`/`opencv` versions (see the Dockerfile's comments for
+where those pins had to drift from the native macOS versions and why — mostly
+Linux/arm64 wheel availability). Both model weight files
+(`pose_landmarker_full.task`, `yolo11x-pose.pt`) are fetched **at build time**, so
+the image is fully usable offline afterwards — the only thing that needs network
+access at *run* time is `yt-dlp`, to fetch new source videos.
+
+**Build and run:**
+
+```
+docker build -t judo-mocap-2d-tracking .
+docker run --rm -v "$(pwd):/data" -w /app judo-mocap-2d-tracking \
+    -c "python track_2person_yolo.py /data/clip_lateral_04_07.mp4 /data/out.mp4"
+```
+
+(`-w /app` so the script finds the model weights baked into the image; input/
+output paths point at `/data`, the mounted host directory.)
+
+**Verified, not just built:** ran the container against `clip_lateral_04_07.mp4`
+(the same clip Round 2 used) and got byte-for-byte the same numbers — 56/75
+frames with both people correctly tracked, track IDs `[1, 2]` stable throughout —
+including with `--network none`, confirming the image needs no runtime downloads
+for the tracker itself.
+
+**Known limitation — no GPU acceleration in the container.** The native `.venv`
+run on this Mac used Apple's MPS GPU acceleration (`torch.backends.mps`). Docker
+Desktop on Apple Silicon runs containers in a Linux VM with no GPU/MPS
+passthrough, so the containerized version is CPU-only — noticeably slower per
+clip. First image build also pulled ~2GB of unused NVIDIA CUDA packages, because
+the default PyPI `torch` wheel bundles CUDA deps even on arm64 with no GPU
+present; fixed by installing `torch`/`torchvision` from PyTorch's CPU-only wheel
+index first (see Dockerfile), which took the image from 6.65GB down to 2.68GB.
+Use the container for portability/reproducibility (handing this off to someone
+without a Mac, or eventually running on a Linux capture machine) — keep using the
+native venv for fast day-to-day iteration on this machine.
+
+**Blender was deliberately left out of the image.** Viewing a `.blend` file
+interactively still requires a host GUI either way (no easy path to a usable
+Blender viewport from inside a headless Linux container on this Mac without
+X11/remote-desktop forwarding, which isn't worth the complexity at this stage).
+The headless scene-building step (`build_blender_scene.py`, which only needs
+`bpy`, no GUI) could be containerized later using Blender's own Docker image if
+that becomes useful — not done here since the immediate ask was the tracking
+pipeline.

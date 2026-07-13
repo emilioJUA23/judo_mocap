@@ -1,0 +1,10 @@
+.venv/
+*.mp4
+*.m4a
+*.png
+*.task
+*.pt
+*.blend
+*.blend1
+*.json
+source*
