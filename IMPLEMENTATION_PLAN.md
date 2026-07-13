@@ -37,6 +37,11 @@ biggest unknown. Do not proceed to venue/hardware spend until this is answered.
       occlusion one. Full writeup: `experiments/2d_tracking_test/README.md`.
       **This reopens fallback option 1 (swap the tracker) as the leading path** —
       see updated fallback list below.
+- [x] **Round 3: sanity-check on a second, unrelated video.** Reran the YOLO
+      tracker on a different instructional clip (o-soto-gari, different judoka,
+      lower resolution). Result: 74% two-person accuracy, consistent with Round 2's
+      75% (lateral) — the earlier result generalizes rather than being a fluke of
+      one clip. Full writeup: `experiments/2d_tracking_test/README.md`.
 - [ ] Install FreeMoCap from the vendored clone (`freemocap/`) on the dev machine,
       following its README quickstart (`pip install -e .`, Python 3.12 conda env).
 - [ ] Run the stock single-camera / webcam demo to confirm the toolchain works at all

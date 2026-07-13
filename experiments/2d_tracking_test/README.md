@@ -134,6 +134,34 @@ output. Real 3D testing needs our own physically synchronized, calibrated camera
 tracking layer, which was the cheap thing to rule out first, and it's the part that
 already failed.
 
+## Round 3: a second, independent video (different technique, lower resolution)
+
+To check the YOLO result wasn't a fluke tied to one clip, ran the same
+`track_2person_yolo.py` against a second, unrelated instructional video.
+
+### Source material
+
+- Video: `https://www.youtube.com/watch?v=c-A_nP7mKAc`, downloaded via `yt-dlp`.
+  YouTube only served format 18 for this video at the time (a known `yt-dlp`/YouTube
+  "SABR-only streaming" quirk — see the tool's warning output), so this clip is
+  **640x360 @ 25fps**, noticeably lower resolution than Round 1/2's 1920x1080.
+- Clip extracted: `clip2_05_09.mp4` (0:05–0:09, 4 seconds / 100 frames), showing
+  **O-soto-gari** (a different throw than the seoi-nage clips above), a different
+  pair of judoka, different camera/production.
+
+### Results
+
+| Clip | Frames | 0 people | 1 person | 2 people | Track IDs seen |
+|---|---|---|---|---|---|
+| clip2 (5-9s) — YOLO11x-pose | 100 | 3 | 23 | **74 (74%)** | `[1, 2]` — stable, no switches |
+
+74% two-person accuracy, in line with Round 2's lateral-angle result (75%) despite
+much lower source resolution, a different technique, and different people —
+evidence the earlier result generalizes rather than being specific to that one
+clip. Visual inspection (frame 50, mid-grip entry into o-soto-gari) again shows
+clean, correctly separated, non-fused skeletons with exactly 2 stable IDs
+throughout.
+
 ## Sending the YOLO result into Blender
 
 `export_keypoints.py` dumps YOLO's raw per-frame, per-track 2D keypoints (pixel x, y,
