@@ -35,10 +35,17 @@ SKELETON = [
     ("left_shoulder", "nose"), ("right_shoulder", "nose"),
 ]
 
-PERSON_COLORS = {
-    "1": (0.9, 0.15, 0.9, 1.0),   # magenta
-    "2": (1.0, 0.55, 0.0, 1.0),   # orange
-}
+# Palette assigned to whatever track IDs actually appear in the JSON (not
+# hardcoded to 2 people): if ByteTrack loses and reacquires a person mid-clip,
+# that shows up as a *new* ID here, which is deliberate -- it makes identity
+# switches visible as a skeleton "changing color" instead of hiding them.
+COLOR_PALETTE = [
+    (0.9, 0.15, 0.9, 1.0),    # magenta
+    (1.0, 0.55, 0.0, 1.0),    # orange
+    (0.0, 0.85, 0.85, 1.0),   # cyan
+    (0.95, 0.95, 0.0, 1.0),   # yellow
+    (0.2, 0.9, 0.2, 1.0),     # green
+]
 
 PIXELS_PER_METER = 400.0
 
@@ -110,6 +117,12 @@ def build(json_path, blend_out_path):
     joint_names = data["keypoint_names"]
     frames = data["frames"]
 
+    all_ids = sorted({pid for f in frames for pid in f.keys()}, key=int)
+    person_colors = {
+        pid: COLOR_PALETTE[i % len(COLOR_PALETTE)] for i, pid in enumerate(all_ids)
+    }
+    print(f"track IDs found: {all_ids}")
+
     clear_scene()
 
     scene = bpy.context.scene
@@ -122,7 +135,7 @@ def build(json_path, blend_out_path):
     ground.name = "ground_reference"
     ground.data.materials.append(make_material("mat_ground", (0.75, 0.72, 0.6, 1.0)))
 
-    for person_id, color in PERSON_COLORS.items():
+    for person_id, color in person_colors.items():
         mat = make_material(f"mat_person_{person_id}", color)
         joint_objs = {}
         for jname in joint_names:

@@ -162,6 +162,63 @@ clip. Visual inspection (frame 50, mid-grip entry into o-soto-gari) again shows
 clean, correctly separated, non-fused skeletons with exactly 2 stable IDs
 throughout.
 
+## Round 4: a much harder technique (soto-makikomi), and testing via Docker
+
+Soto-makikomi is a sacrifice/wrap-around throw — tori wraps uke and both fall to
+the ground together, spending a large fraction of the technique with the two
+bodies' silhouettes fully merged from the camera's point of view (harder than any
+clip tested so far). Also used this run to check the Dockerized pipeline
+(`Dockerfile`) on a fresh clip rather than the one it was smoke-tested against.
+
+### Source material
+
+- Video: `https://www.youtube.com/watch?v=bWG9O1BVKtQ`, downloaded via `yt-dlp`
+  (again served format 18 only — 640x360 @ 25fps).
+- Clip extracted: `clip3_soto_makikomi_31_39.mp4` (0:31–0:39, 8 seconds / 200
+  frames) — longer than prior clips since the technique itself takes longer.
+
+### Results
+
+| Run | Frames | 0 people | 1 person | 2 people | Track IDs seen | Wall time |
+|---|---|---|---|---|---|---|
+| native venv (MPS) | 200 | 1 | 87 | **112 (56%)** | `[1, 2, 3, 4]` — **switched** | 36s |
+| Docker (CPU-only) | 200 | 1 | 87 | **112 (56%)** | `[1, 2, 3, 4]` — **switched** | 4m26s |
+
+**Docker vs. native:** identical detection counts and identical track ID pattern —
+the container reproduces exactly the same accuracy as native, just ~7.4x slower
+wall-clock (266s vs 36s), consistent with the documented CPU-only-in-Docker
+limitation (no MPS passthrough) rather than any behavioral difference.
+
+**Accuracy vs. prior rounds:** 56% two-person frames is worse than Round 2/3's
+74-75% (though still far better than MediaPipe's 0-11%), and for the first time
+**track identity was not stable** — 4 distinct IDs appeared instead of 2, meaning
+ByteTrack lost and re-acquired at least one person mid-clip (visually confirmed:
+during the wrap and immediately after landing, the two bodies fully merge into a
+single detected bounding box for a stretch of frames — see frame 120, "people=1"
+— so there's no way to keep 2 identities alive through that gap; a new ID gets
+assigned once they separate again). This is the two-person identity/occlusion
+problem and the ground-pose-quality problem compounding each other: soto-makikomi
+forces both at once (full-body overlap, then both on the ground) rather than one
+at a time like the standing throws tested in Rounds 1-3.
+
+### Reproducing via Docker
+
+```
+docker build -t judo-mocap-2d-tracking .
+docker run --rm -v "$(pwd):/data" -w /app judo-mocap-2d-tracking \
+    -c "python track_2person_yolo.py /data/clip3_soto_makikomi_31_39.mp4 /data/out.mp4"
+```
+
+### Blender note for this round
+
+`build_blender_scene.py` originally hardcoded exactly 2 track IDs (`"1"`, `"2"`);
+generalized it to derive whatever IDs actually appear in the JSON and assign each
+its own color from a palette (see script). This is deliberate, not just a bug fix:
+when ByteTrack reassigns a new ID after losing a person, the Blender skeleton for
+that person visibly "changes color" at that frame rather than silently continuing
+as if nothing happened — the identity switch found above is visible directly in
+the Blender scene, not just in the frame-count table.
+
 ## Sending the YOLO result into Blender
 
 `export_keypoints.py` dumps YOLO's raw per-frame, per-track 2D keypoints (pixel x, y,

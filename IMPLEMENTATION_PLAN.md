@@ -42,6 +42,19 @@ biggest unknown. Do not proceed to venue/hardware spend until this is answered.
       lower resolution). Result: 74% two-person accuracy, consistent with Round 2's
       75% (lateral) — the earlier result generalizes rather than being a fluke of
       one clip. Full writeup: `experiments/2d_tracking_test/README.md`.
+- [x] **Round 4: a much harder technique (soto-makikomi, a wrap-around sacrifice
+      throw), also used to validate the Dockerized pipeline on a fresh clip.**
+      Result: 56% two-person accuracy (down from 74-75% on standing throws) and,
+      for the first time, **identity was not stable** — track ID switched
+      (`[1,2,3,4]` instead of a clean `[1,2]`) because the two bodies fully merge
+      into one bounding box during the wrap and the ground landing, so ByteTrack
+      can't keep both identities alive through that gap. Confirms the
+      ground/full-overlap weak spot compounds with the identity problem when a
+      technique forces both at once. Docker reproduced identical accuracy to the
+      native run (same 112/200, same ID pattern), just ~7.4x slower (4m26s vs.
+      36s) — confirms the container is correctness-neutral, only slower
+      (CPU-only, no MPS passthrough, as already documented). Full writeup:
+      `experiments/2d_tracking_test/README.md`.
 - [ ] Install FreeMoCap from the vendored clone (`freemocap/`) on the dev machine,
       following its README quickstart (`pip install -e .`, Python 3.12 conda env).
 - [ ] Run the stock single-camera / webcam demo to confirm the toolchain works at all
