@@ -1,0 +1,194 @@
+# Implementation Plan — Judo MoCap POC
+
+Goal: prove out capturing judo training/randori with ordinary cameras and
+converting it into 3D animation (via FreeMoCap) that a coach can rotate, slow
+down, and study frame-by-frame — for kuzushi, entries, throws, and groundwork.
+
+This plan covers software work **and** the physical/logistical prep, since for
+this POC the venue, cameras, and dojo scheduling are as much the critical path
+as the code.
+
+---
+
+## Phase 0 — De-risk before buying anything (1–2 days, solo person)
+
+FreeMoCap's tracking (MediaPipe-based) is proven for **single-person** movement.
+Judo is two people in constant contact and mutual occlusion — that's the single
+biggest unknown. Do not proceed to venue/hardware spend until this is answered.
+
+- [ ] Install FreeMoCap from the vendored clone (`freemocap/`) on the dev machine,
+      following its README quickstart (`pip install -e .`, Python 3.12 conda env).
+- [ ] Run the stock single-camera / webcam demo to confirm the toolchain works at all
+      (drivers, GUI, MediaPipe model download, etc.).
+- [ ] With just 2 webcams (borrowed/whatever is on hand) and **one person**, do a full
+      calibration + capture + process + Blender-export cycle end to end, to learn the
+      workflow and timing before judo-specific complexity is added.
+- [ ] Repeat with **two people standing close and grappling hands/gripping a lapel**
+      (no throws yet) — the minimum test of the actual risk. Inspect whether:
+      - both skeletons are tracked and stay correctly assigned (not swapped) when
+        the two people cross/occlude each other,
+      - tracking quality degrades badly when one body is partially behind the other.
+- [ ] Decision point: if two-person tracking is unusable, evaluate fallback options
+      (e.g., tracking each judoka in a separate short clip performing solo drills,
+      or accepting degraded groundwork/contact fidelity while trusting standing
+      throw entries) **before** committing to the full camera rig and dojo time.
+
+---
+
+## Phase 1 — Physical preparation
+
+### 1. Space / venue
+- [ ] Confirm access to a dojo mat area (or equivalent open, matted space) that can be
+      reserved for uninterrupted capture blocks — calibration + re-shoots take longer
+      than expected the first few times.
+- [ ] Capture volume: mark out (tape) a target zone, e.g. 3m x 3m x 2m, that all
+      cameras can cover simultaneously — this is your usable tracking volume, throws
+      that leave it won't be captured in 3D.
+- [ ] Even, diffuse lighting across the volume — avoid harsh overhead spot lighting,
+      backlit windows, and moving shadows; motion-tracking degrades badly with glare
+      off the mat or strong contrast/shadow edges.
+- [ ] Plain, non-reflective background/walls where possible within camera frames
+      (busy backgrounds and mirrors — common in dojos — hurt pose tracking; check
+      whether wall mirrors are in any camera's field of view and cover/reposition
+      cameras if so).
+- [ ] Flooring/mat color: check contrast between the mat color and the judogi being
+      worn (a white judogi on a light mat, or blue-on-blue, is harder to segment
+      visually) — this is a "notice and work around" item, not a control we have,
+      but worth an early test-clip check.
+
+### 2. Cameras
+- [ ] Minimum 2 cameras; **3–4 recommended** for judo specifically, since with only
+      2 cameras a grip/clinch between two bodies will fully occlude keypoints from at
+      least one camera — more angles = more chances a joint is visible somewhere.
+- [ ] Use identical or near-identical camera models if possible — simplifies
+      calibration and keeps frame rate/resolution consistent.
+- [ ] Frame rate: judo throws are fast (a hip throw can complete in well under a
+      second) — target **60fps minimum**, higher if the cameras/lighting support it,
+      to avoid motion blur and to get enough samples of the throw. Standard 30fps
+      webcams will likely blur/skip the explosive part of a throw.
+- [ ] Resolution: 1080p is a reasonable floor; higher resolution helps 2D tracking
+      accuracy but increases processing time and storage — don't default to 4K
+      without confirming the pipeline handles it in reasonable time.
+- [ ] USB webcams are the easiest path with `skellycam` (this is what FreeMoCap is
+      built around); if using more than 2-3 cameras, plan for a powered USB hub —
+      USB bandwidth is a common failure point with multiple simultaneous camera
+      streams. Confirm the capture PC has enough USB controllers/bandwidth before
+      the shoot day, not during it.
+- [ ] Mounting: rigid tripods (not handheld, not clamps that can drift) — cameras
+      must stay perfectly still for the whole session once calibrated. Moving a
+      camera invalidates calibration for the rest of that session.
+- [ ] Camera placement: spread around the capture volume at different angles/heights
+      (not all at the same height, not directly opposite each other) to maximize
+      keypoint visibility from some angle at all times — plan positions on paper or
+      with a phone-and-tape-measure walkthrough before shoot day.
+
+### 3. Calibration equipment
+- [ ] A printed/mounted **Charuco calibration board** (FreeMoCap's calibration
+      workflow — via `aniposelib` — is board-based). Print it rigidly flat (mounted
+      on foam board or similar) — a floppy/curled printout will make calibration
+      worse. Confirm the exact board spec (square size, marker dictionary) FreeMoCap
+      expects from its documentation before printing, since it must match the
+      config used for processing.
+- [ ] A calibration procedure run-through: someone walks/waves the board slowly
+      through the entire capture volume, covering all heights and angles, visible to
+      all cameras simultaneously, for ~30-60 seconds. Practice this — a rushed or
+      incomplete calibration pass is a common source of bad 3D reconstruction.
+- [ ] Plan to **recalibrate every session** (and any time a camera is bumped) —
+      calibration isn't a one-time setup.
+
+### 4. People / wardrobe
+- [ ] Recruit 1 judoka for Phase 0 solo tests, then 2 for paired tests.
+- [ ] If possible, use judogi with color/contrast that stands out from the mat and
+      background (this is a "choose what you can" item — most dojos won't have
+      judogi picked for computer vision, so just note it and adjust camera exposure/
+      lighting instead if contrast is poor).
+- [ ] Brief participants on the calibration-then-hold-still protocol, and on staying
+      inside the taped capture volume as much as possible during drills.
+
+### 5. Compute
+- [ ] A capture/processing PC with a reasonably modern GPU (MediaPipe-based tracking
+      is much faster with GPU acceleration) and enough USB ports/hub bandwidth for
+      the chosen camera count. Confirm free disk space: multi-camera 60fps 1080p+
+      video for several takes adds up fast (plan for tens of GB per session).
+  Windows or Linux is the best-supported path for FreeMoCap/skellycam; if the
+      capture machine is a Mac, verify camera/webcam compatibility and performance
+      first — this is a known rough edge for multi-camera USB capture on macOS.
+- [ ] Blender installed on whichever machine will be used to review the animated
+      output (this can be a different, non-capture machine).
+
+---
+
+## Phase 2 — Software setup
+
+- [ ] Create the Python env (3.12 recommended) and install FreeMoCap from
+      `freemocap/` per its README (`pip install -e .`).
+- [ ] Confirm `skellycam` detects and can simultaneously stream all cameras planned
+      for the shoot, at the target resolution/fps, before shoot day.
+- [ ] Obtain/print the correct Charuco board matching FreeMoCap's calibration config.
+- [ ] Do a dry run of the full pipeline (calibrate → record → process → view in
+      `skelly_viewer` → export to Blender) with throwaway footage, to catch config
+      issues (paths, camera IDs, GUI quirks) before using judoka's time.
+
+---
+
+## Phase 3 — Capture protocol (per session)
+
+1. Set up cameras on tripods at planned positions; do not move once calibrated.
+2. Check lighting, and that no mirrors/reflective surfaces are in frame.
+3. Run and save a calibration recording (Charuco board through the volume).
+4. Process calibration and sanity-check reprojection error before recording any
+   judo footage — if calibration quality is poor, redo it now, not after the
+   session.
+5. Record short, focused clips rather than one long take: e.g. one clip per
+   technique/drill repetition. Easier to process, easier to discard bad takes,
+   easier for a coach to later find "the third o-goshi rep."
+6. Log a simple session sheet per clip (technique name, judoka(s), take number,
+   any issues noticed like someone stepping outside the volume) — this metadata
+   is easy to lose track of otherwise and hard to reconstruct later.
+7. Keep raw multi-camera video even after processing, in case reprocessing with
+   improved settings is needed later.
+
+---
+
+## Phase 4 — Processing & review pipeline
+
+- [ ] Run FreeMoCap's processing pipeline (2D tracking → triangulation →
+      `skellyforge` smoothing → 3D skeleton) on each recorded clip.
+- [ ] Spot-check output in `skelly_viewer` before exporting to Blender — cheaper to
+      catch a bad take here.
+- [ ] Export to Blender via `ajc27_freemocap_blender_addon` for the clips worth
+      keeping.
+- [ ] Establish a lightweight review workflow for coaches: what format do they
+      actually want to look at this in (Blender directly, a rendered turntable
+      video, side-by-side with the original footage)? This is a product question,
+      not just a technical one — figure out early what "useful for study" means to
+      the coach, since raw skeleton animation in Blender may not be it on its own.
+
+---
+
+## Known risks / open questions to track
+
+| Risk | Why it matters | Mitigation / next step |
+|---|---|---|
+| Two-person tracking may not separate/track grappling judoka reliably | Core to whether this POC is viable at all for judo (vs. solo drills only) | Phase 0 spike, before any hardware spend |
+| Fast throws (< 1s) at low fps → motion blur / missed frames | Loses exactly the moment (kuzushi → throw) coaches most want to study | Use 60fps+ cameras; validate in Phase 0 |
+| Occlusion during clinch/groundwork | Missing keypoints = broken/jittery skeleton segments | 3-4 camera angles instead of 2; camera placement planning |
+| Capture volume vs. mat size | Judo drills can range widely; players may exit tracked volume | Tape/mark a target volume; brief participants; accept technique-specific volume choices (e.g. throws only, not full randori, for v1) |
+| Calibration drift | Any camera bump invalidates the whole session's 3D data | Rigid tripods; recalibrate every session; sanity-check reprojection error before recording |
+| USB bandwidth with 3-4+ cameras | Dropped frames / desync ruin triangulation | Test full camera count together before shoot day; powered hub |
+| Mirrors / busy dojo background in frame | Confuses pose tracking | Site walkthrough before shoot day |
+| AGPLv3 license | Only matters if this grows beyond an internal POC into something distributed/hosted | Revisit if/when productizing |
+
+---
+
+## Suggested milestones
+
+1. **Phase 0 complete**: two-person tracking risk answered — go/no-go for judo
+   applicability.
+2. **First full session**: one judoka, solo drills (e.g., uchikomi, solo footwork),
+   captured, processed, and reviewed in Blender.
+3. **First paired session**: two judoka, standing throws only (no groundwork yet),
+   captured and processed.
+4. **Coach review loop**: get real feedback from a coach on the Blender/animation
+   output format, iterate on what "useful for study" means.
+5. **Stretch**: groundwork/newaza capture, larger capture volume, more cameras.
