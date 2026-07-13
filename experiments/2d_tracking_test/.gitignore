@@ -4,4 +4,7 @@
 *.png
 *.task
 *.pt
+*.blend
+*.blend1
+*.json
 source.*

@@ -134,6 +134,37 @@ output. Real 3D testing needs our own physically synchronized, calibrated camera
 tracking layer, which was the cheap thing to rule out first, and it's the part that
 already failed.
 
+## Sending the YOLO result into Blender
+
+`export_keypoints.py` dumps YOLO's raw per-frame, per-track 2D keypoints (pixel x, y,
+confidence) to JSON. `build_blender_scene.py` reads that JSON and builds a Blender
+scene: one small sphere per joint per person, keyframed per frame, connected by
+cylinder "bones" that auto-track between joints via Copy Location + Stretch To
+constraints (so bones never need their own keyframes).
+
+**This is not a 3D reconstruction.** YOLO-pose (like MediaPipe here) only outputs 2D
+pixel coordinates — no depth channel. Every joint is placed on a single flat plane
+(scene Y=0); what you get is the tracked 2D motion re-expressed as a Blender
+animation, useful for scrubbing/reviewing the tracked motion in a 3D tool, not a
+faithful 3D pose. Real 3D animation still requires FreeMoCap's calibrated
+multi-camera triangulation pipeline (see "On attempting 3D" above and
+`IMPLEMENTATION_PLAN.md`) — that's the next real milestone, not this.
+
+Frames where a joint wasn't detected are simply left un-keyframed, so Blender
+interpolates smoothly across the gap rather than snapping to the origin.
+
+```
+.venv/bin/python export_keypoints.py clip_lateral_04_07.mp4 clip_lateral_04_07_keypoints.json
+/Applications/Blender.app/Contents/MacOS/Blender --background --python build_blender_scene.py \
+    -- clip_lateral_04_07_keypoints.json clip_lateral_04_07_skeleton.blend
+open -a Blender clip_lateral_04_07_skeleton.blend
+```
+
+In Blender: scrub the timeline (frame range 0-74) or press Space to play. Switch
+viewport shading to Material Preview (top-right sphere icon, or `Z` menu) to see the
+magenta (person 1) / orange (person 2) coloring — default Solid shading won't show
+material colors.
+
 ## Reproducing
 
 ```
