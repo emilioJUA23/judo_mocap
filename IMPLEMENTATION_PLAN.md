@@ -24,10 +24,19 @@ biggest unknown. Do not proceed to venue/hardware spend until this is answered.
       is on the ground) and skeletons that fuse limbs from both people into one.
       Frontal angle (more silhouette overlap) was worse than lateral (0% vs. ~11%
       two-person frames). Full writeup: `experiments/2d_tracking_test/README.md`.
-      This doesn't replace the live two-person camera test below (real synchronized
-      cameras + calibration may behave differently, e.g. via better angles reducing
-      overlap), but it's a strong early signal to take the fallback options
-      seriously rather than assuming tracker-swap alone fixes this.
+- [x] **Follow-up: does a different multi-person model do better?** Ran the same
+      two clips through **YOLO11x-pose** (top-down: detect each person's box first,
+      then pose per box — vs. MediaPipe's bottom-up part-association, which is what
+      produced the fused/chimera skeletons). **Result: much better.** Two-person
+      frames went from 11%→75% (lateral) and 0%→45% (frontal), with exactly 2
+      stable track IDs across each clip and no identity swaps between uke/tori.
+      Visually confirmed clean, separated, non-fused skeletons on the exact frames
+      where MediaPipe fused two people into one. Remaining weak spot: pose quality
+      for a person on the ground still degrades regardless of tracker (both models
+      struggle with non-upright poses) — a separate problem from the identity/
+      occlusion one. Full writeup: `experiments/2d_tracking_test/README.md`.
+      **This reopens fallback option 1 (swap the tracker) as the leading path** —
+      see updated fallback list below.
 - [ ] Install FreeMoCap from the vendored clone (`freemocap/`) on the dev machine,
       following its README quickstart (`pip install -e .`, Python 3.12 conda env).
 - [ ] Run the stock single-camera / webcam demo to confirm the toolchain works at all
@@ -49,18 +58,22 @@ biggest unknown. Do not proceed to venue/hardware spend until this is answered.
 Try these roughly in order of increasing cost/complexity — stop as soon as one
 gives usable results:
 
-1. **Swap the 2D pose tracker, keep the rest of the FreeMoCap pipeline.**
-   The likely weak link is `skellytracker`'s MediaPipe-based 2D tracking, not the
-   calibration/triangulation stack (`aniposelib`) around it. MediaPipe Pose is
-   fundamentally single-person per detection region and wasn't built to ID two
-   overlapping bodies. Multi-person-native 2D pose models (e.g. RTMPose,
-   YOLO-pose, AlphaPose) track and assign IDs to multiple people per frame out of
-   the box. If `skellytracker` can be pointed at a different tracker/model (or the
-   2D keypoints can be produced upstream and fed into `aniposelib` directly,
-   bypassing `skellytracker`), this fixes the core problem with the *same*
-   cameras and *no new hardware spend*. Cost: real engineering time to patch/
-   integrate; still markerless so still has generic occlusion limits (not to
-   mention swapping trackers may need its own calibration/format work).
+1. **Swap the 2D pose tracker, keep the rest of the FreeMoCap pipeline. Validated
+   promising on found footage (see Phase 0 follow-up above) — try this first.**
+   The weak link was `skellytracker`'s MediaPipe-based 2D tracking, not the
+   calibration/triangulation stack (`aniposelib`) around it. MediaPipe Pose's
+   bottom-up part-association wasn't built to ID two overlapping bodies and
+   produced fused/chimera skeletons on contact. Swapping in a top-down,
+   multi-person-native 2D pose model (tested: YOLO11x-pose; RTMPose/AlphaPose are
+   similarly-structured alternatives worth comparing) took two-person frame
+   accuracy from 0-11% to 45-75% on the same footage, with stable person identity
+   across frames. If `skellytracker` can be pointed at a different tracker/model
+   (or the 2D keypoints can be produced upstream and fed into `aniposelib`
+   directly, bypassing `skellytracker`), this fixes the core problem with the
+   *same* cameras and *no new hardware spend*. Cost: real engineering time to
+   patch/integrate; ground/newaza pose quality was still weak even with the
+   better tracker (see Phase 0 follow-up) — may need its own fix or v1 scope
+   exclusion regardless of which tracker is used.
 2. **Scope down to standing techniques only.** Restrict capture to kuzushi/entries
    where bodies aren't yet fully merged (before the throw commits), and treat
    groundwork/clinch fighting as out of scope for v1. No new cost, but narrows

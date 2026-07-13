@@ -56,19 +56,69 @@ The frontal angle (where the two bodies' silhouettes overlap more from the
 camera's point of view) was uniformly worse than the lateral angle — 0% two-person
 frames vs. ~11%.
 
+## Interpretation (MediaPipe result alone)
+
+This confirms the Phase 0 risk was justified: MediaPipe's multi-pose tracker is not
+usable for two-person judo capture as-is, even in the relatively "easy" case of
+standing grip fighting/entries (not full newaza).
+
+## Round 2: does a different multi-person model do better?
+
+`track_2person_yolo.py` runs the same two clips through **Ultralytics YOLO11x-pose**
+(`yolo11x-pose.pt`) instead, using its built-in ByteTrack tracker for per-person
+identity across frames. YOLO-pose is architecturally different from MediaPipe's
+approach: it's **top-down** (run person *detection* first to get a bounding box per
+person, then estimate pose independently inside each box) rather than
+**bottom-up**/part-association (detect all keypoints in the whole image, then guess
+which ones belong to which person — this is the step that produced MediaPipe's
+"chimera" skeletons). The hypothesis: separating people at the detection stage,
+before pose estimation, should be much more robust when bodies overlap.
+
+### Results
+
+| Clip | Frames | 0 people | 1 person | 2 people | Track IDs seen |
+|---|---|---|---|---|---|
+| lateral (4-7s) — MediaPipe | 75 | 6 | 61 | 8 (11%) | n/a (no persistent ID) |
+| lateral (4-7s) — **YOLO11x-pose** | 75 | 3 | 16 | **56 (75%)** | `[1, 2]` — stable, no switches |
+| frontal (40-43s) — MediaPipe | 75 | 1 | 74 | 0 (0%) | n/a |
+| frontal (40-43s) — **YOLO11x-pose** | 75 | 0 | 41 | **34 (45%)** | `[1, 2]` — stable, no switches |
+
+Confirmed visually on the exact frames where MediaPipe produced a fused chimera
+skeleton (frame 35 of both clips): YOLO cleanly separates both people into correct,
+distinct, non-fused skeletons, and holds exactly 2 track IDs for the whole clip in
+both cases — no identity swapping between uke/tori through the grip-fighting and
+throw.
+
+Remaining weak spot: **the person on the ground**. At frame 60 of the lateral clip
+(right after the throw lands), YOLO detects "2 people" and assigns 2 IDs, but the
+downed person's keypoints collapse/misplace onto the standing person's region
+rather than tracing the actual prone body — the bounding box/identity separation
+works, but per-person pose quality still degrades badly for non-upright poses. This
+matches MediaPipe's failure mode in the same spot and suggests it's a property of
+common pose-model training data (mostly upright people), not specific to either
+tracker.
+
 ## Interpretation
 
-This confirms the Phase 0 risk was justified: the current tracker configuration is
-not usable for two-person judo capture as-is, even in the relatively "easy" case of
-standing grip fighting/entries (not full newaza). Per `IMPLEMENTATION_PLAN.md`'s
-fallback list, this pushes toward fallback options 2-4 (scope down to
-non-overlapping moments only, wearable IMU suits, or commercial multi-person mocap)
-rather than option 1 (swap tracker) alone — since the tracker tested here *is*
-already the multi-person-capable option, and it still failed badly on real contact.
-It's possible a different/heavier multi-person model, tighter cropping per person,
-or a two-camera setup (different angles reduce silhouette overlap, per the
-lateral-vs-frontal gap seen here) still salvages option 1; that's the next thing
-worth testing before ruling it out entirely.
+Swapping the 2D tracker (fallback option 1 in `IMPLEMENTATION_PLAN.md`) works far
+better than the MediaPipe-only result suggested — this reopens option 1 as the
+leading path, rather than jumping straight to wearable IMU suits or paid
+commercial mocap. Two things still worth validating before committing:
+
+1. **Real synchronized cameras instead of found footage** — physical multi-camera
+   setups can choose angles specifically to minimize simultaneous full-body overlap
+   (the lateral-vs-frontal gap here, 75% vs 45%, already shows angle choice matters
+   a lot), which found footage can't test.
+2. **Ground/newaza pose quality** — both trackers struggled once a person is down,
+   independent of the multi-person identity problem. This may need a
+   ground-pose-specific fix (different model, fine-tuning, or accepting degraded
+   newaza fidelity as an out-of-scope limitation for v1) regardless of which tracker
+   wins on standing work.
+
+Integrating a top-down tracker like YOLO-pose (or similarly-structured RTMPose) in
+place of `skellytracker`'s default MediaPipe wrapper, feeding its per-person 2D
+keypoints into `aniposelib` for triangulation, is now the recommended next
+engineering step — see updated Phase 0 checklist in `IMPLEMENTATION_PLAN.md`.
 
 ## On attempting 3D from this footage
 
