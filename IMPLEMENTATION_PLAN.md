@@ -16,6 +16,18 @@ FreeMoCap's tracking (MediaPipe-based) is proven for **single-person** movement.
 Judo is two people in constant contact and mutual occlusion — that's the single
 biggest unknown. Do not proceed to venue/hardware spend until this is answered.
 
+- [x] **Cheap pre-check (no cameras needed): 2D multi-person tracking on found
+      footage.** Ran MediaPipe's multi-person `PoseLandmarker` (`num_poses=2`) on a
+      public instructional clip (ippon-seoi-nage, lateral + frontal angles).
+      **Result: negative.** Two people were correctly separated in only ~5% of
+      frames; common failure modes were a fully dropped skeleton (esp. once someone
+      is on the ground) and skeletons that fuse limbs from both people into one.
+      Frontal angle (more silhouette overlap) was worse than lateral (0% vs. ~11%
+      two-person frames). Full writeup: `experiments/2d_tracking_test/README.md`.
+      This doesn't replace the live two-person camera test below (real synchronized
+      cameras + calibration may behave differently, e.g. via better angles reducing
+      overlap), but it's a strong early signal to take the fallback options
+      seriously rather than assuming tracker-swap alone fixes this.
 - [ ] Install FreeMoCap from the vendored clone (`freemocap/`) on the dev machine,
       following its README quickstart (`pip install -e .`, Python 3.12 conda env).
 - [ ] Run the stock single-camera / webcam demo to confirm the toolchain works at all

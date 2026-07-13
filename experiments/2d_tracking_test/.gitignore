@@ -1,0 +1,6 @@
+.venv/
+*.mp4
+*.m4a
+*.png
+*.task
+source.*
