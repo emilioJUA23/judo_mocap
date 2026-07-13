@@ -1,0 +1,9 @@
+.venv
+.venv/
+*.blend
+*.blend1
+*.png
+*.fbx
+*.bvh
+recording_folder/
+saved_data/
