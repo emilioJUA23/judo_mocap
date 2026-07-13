@@ -141,7 +141,11 @@ gives usable results:
       that leave it won't be captured in 3D.
 - [ ] Even, diffuse lighting across the volume — avoid harsh overhead spot lighting,
       backlit windows, and moving shadows; motion-tracking degrades badly with glare
-      off the mat or strong contrast/shadow edges.
+      off the mat or strong contrast/shadow edges. FreeMoCap's own docs stress that
+      a room that *looks* bright to human eyes can still be too dim for the
+      camera — human vision adapts to lighting in a way cameras don't; a space near
+      windows in daylight is their reference case. Don't trust "it looks fine in
+      here," check the actual exposure setting (see camera section below).
 - [ ] Plain, non-reflective background/walls where possible within camera frames
       (busy backgrounds and mirrors — common in dojos — hurt pose tracking; check
       whether wall mirrors are in any camera's field of view and cover/reposition
@@ -155,39 +159,57 @@ gives usable results:
 - [ ] Minimum 2 cameras; **3–4 recommended** for judo specifically, since with only
       2 cameras a grip/clinch between two bodies will fully occlude keypoints from at
       least one camera — more angles = more chances a joint is visible somewhere.
+      (FreeMoCap's own docs: "two or more cameras (three or more is best)" — [Mocap
+      Tips and Tricks](https://docs.freemocap.org/documentation/detailed-setup.html).)
+- [ ] Camera angle: **40-60 degrees between each camera from the subject's
+      viewpoint** — this is FreeMoCap's own recommendation, not a guess. Don't place
+      cameras too close together (they add little information) or directly opposite
+      each other. ([Multi-Camera Calibration
+      Guide](https://docs.freemocap.org/documentation/multi-camera-calibration.html))
 - [ ] Use identical or near-identical camera models if possible — simplifies
       calibration and keeps frame rate/resolution consistent.
 - [ ] Frame rate: judo throws are fast (a hip throw can complete in well under a
       second) — target **60fps minimum**, higher if the cameras/lighting support it,
       to avoid motion blur and to get enough samples of the throw. Standard 30fps
-      webcams will likely blur/skip the explosive part of a throw.
+      webcams will likely blur/skip the explosive part of a throw. (General
+      markerless mocap guidance also lands in the 60-120fps range depending on
+      application — see Sources below.)
 - [ ] Resolution: 1080p is a reasonable floor; higher resolution helps 2D tracking
       accuracy but increases processing time and storage — don't default to 4K
       without confirming the pipeline handles it in reasonable time.
-- [ ] USB webcams are the easiest path with `skellycam` (this is what FreeMoCap is
-      built around); if using more than 2-3 cameras, plan for a powered USB hub —
-      USB bandwidth is a common failure point with multiple simultaneous camera
-      streams. Confirm the capture PC has enough USB controllers/bandwidth before
-      the shoot day, not during it.
+- [ ] **Connect cameras directly to the capture computer — FreeMoCap explicitly
+      recommends against USB hubs**, not just "plan for a powered one." This caps
+      how many cameras a given machine can support by its number of USB
+      controllers/ports, not something a hub works around — confirm the capture PC's
+      real camera capacity before the shoot day, not during it.
 - [ ] Mounting: rigid tripods (not handheld, not clamps that can drift) — cameras
       must stay perfectly still for the whole session once calibrated. Moving a
       camera invalidates calibration for the rest of that session.
 - [ ] Camera placement: spread around the capture volume at different angles/heights
-      (not all at the same height, not directly opposite each other) to maximize
-      keypoint visibility from some angle at all times — plan positions on paper or
-      with a phone-and-tape-measure walkthrough before shoot day.
+      per the 40-60° guidance above (not all at the same height, not directly
+      opposite each other) to maximize keypoint visibility from some angle at all
+      times — plan positions on paper or with a phone-and-tape-measure walkthrough
+      before shoot day.
+- [ ] Frame the subjects to occupy as much of each camera's field of view as
+      practical — FreeMoCap's docs note this directly improves tracking data
+      quality, which trades off against capture volume size (a wider shot covers
+      more mat but shrinks the judoka in-frame).
 
 ### 3. Calibration equipment
 - [ ] A printed/mounted **Charuco calibration board** (FreeMoCap's calibration
-      workflow — via `aniposelib` — is board-based). Print it rigidly flat (mounted
-      on foam board or similar) — a floppy/curled printout will make calibration
-      worse. Confirm the exact board spec (square size, marker dictionary) FreeMoCap
-      expects from its documentation before printing, since it must match the
-      config used for processing.
-- [ ] A calibration procedure run-through: someone walks/waves the board slowly
-      through the entire capture volume, covering all heights and angles, visible to
-      all cameras simultaneously, for ~30-60 seconds. Practice this — a rushed or
-      incomplete calibration pass is a common source of bad 3D reconstruction.
+      workflow — via `aniposelib` — is board-based). FreeMoCap's docs recommend a
+      **5x3 board for most applications** (fewer/larger squares, trackable from
+      farther away than the denser 7x5 alternative) — use their provided PDF
+      template. Print it rigidly flat (mounted on foam board or cardboard) — a
+      floppy/curled printout will make calibration worse; for larger spaces, use
+      poster board or their multi-page assembly template (be precise when cutting
+      and joining pieces).
+- [ ] Calibration recording procedure (per FreeMoCap's own guide): move the board
+      through the capture volume so it's visible to **at least two cameras at once**
+      for **5-10 seconds per camera pair**, tilting it up/down to avoid glare
+      washing out the pattern, until every camera has shared board views with at
+      least one other camera. Practice this — a rushed or incomplete calibration
+      pass is a common source of bad 3D reconstruction.
 - [ ] Plan to **recalibrate every session** (and any time a camera is bumped) —
       calibration isn't a one-time setup.
 
@@ -196,20 +218,37 @@ gives usable results:
 - [ ] If possible, use judogi with color/contrast that stands out from the mat and
       background (this is a "choose what you can" item — most dojos won't have
       judogi picked for computer vision, so just note it and adjust camera exposure/
-      lighting instead if contrast is poor).
+      lighting instead if contrast is poor). FreeMoCap's own guidance echoes this
+      generally: contrast subject against background, and prefer tighter-fitting
+      clothing that exposes joints (elbows, knees) over baggy clothing that obscures
+      them — direct tension with a real judogi, which is loose by design; treat as
+      an accepted limitation rather than something to fix.
 - [ ] Brief participants on the calibration-then-hold-still protocol, and on staying
       inside the taped capture volume as much as possible during drills.
+- [ ] Camera exposure: FreeMoCap recommends setting exposure to **-6 or lower
+      (better results at -7/-8)** in the capture GUI — short exposure time reduces
+      motion blur, which matters even more for judo's fast throws than for the
+      general case their docs are written for.
 
 ### 5. Compute
 - [ ] A capture/processing PC with a reasonably modern GPU (MediaPipe-based tracking
-      is much faster with GPU acceleration) and enough USB ports/hub bandwidth for
-      the chosen camera count. Confirm free disk space: multi-camera 60fps 1080p+
-      video for several takes adds up fast (plan for tens of GB per session).
+      is much faster with GPU acceleration) and enough **direct USB ports** for the
+      chosen camera count — see the "no hubs" note above; this is a real constraint
+      on camera count, not just a performance nice-to-have. Confirm free disk space:
+      multi-camera 60fps 1080p+ video for several takes adds up fast (plan for tens
+      of GB per session).
   Windows or Linux is the best-supported path for FreeMoCap/skellycam; if the
       capture machine is a Mac, verify camera/webcam compatibility and performance
       first — this is a known rough edge for multi-camera USB capture on macOS.
 - [ ] Blender installed on whichever machine will be used to review the animated
       output (this can be a different, non-capture machine).
+
+### Sources for this section
+
+- [FreeMoCap: Mocap Tips and Tricks](https://docs.freemocap.org/documentation/detailed-setup.html) — lighting/exposure, camera count, clothing/contrast, background
+- [FreeMoCap: Multi-Camera Calibration Guide](https://docs.freemocap.org/documentation/multi-camera-calibration.html) — camera angles, Charuco board spec, calibration recording procedure
+- [FreeMoCap: Calibration Troubleshooting](https://docs.freemocap.org/documentation/calibration-troubleshooting.html)
+- General markerless mocap frame-rate/lighting norms cross-checked against: [A conceptual framework and review of multi-method approaches for 3D markerless motion capture in sports and exercise](https://www.tandfonline.com/doi/full/10.1080/02640414.2025.2489868), [Evaluation of 3D Markerless Motion Capture Accuracy Using OpenPose With Multiple Video Cameras](https://www.frontiersin.org/articles/10.3389/fspor.2020.00050)
 
 ---
 
@@ -251,6 +290,14 @@ gives usable results:
       `skellyforge` smoothing → 3D skeleton) on each recorded clip.
 - [ ] Spot-check output in `skelly_viewer` before exporting to Blender — cheaper to
       catch a bad take here.
+- [ ] **Mandatory: for any clip where tracking drops to 1 detected person for a
+      stretch (a full-occlusion merge event), a human must visually verify identity
+      continuity across that gap before trusting the tracked data.** Confirmed in
+      Phase 0 Round 4b that a two-person tracker can silently swap which label
+      refers to which person right as a merge splits back into two, with nothing in
+      the frame-count/ID-count stats revealing it — automated checks alone aren't
+      sufficient. See `experiments/2d_tracking_test/README.md` for the concrete
+      example and `fix_id_swap.py` for what a manual correction looks like.
 - [ ] Export to Blender via `ajc27_freemocap_blender_addon` for the clips worth
       keeping.
 - [ ] Establish a lightweight review workflow for coaches: what format do they

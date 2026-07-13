@@ -275,6 +275,20 @@ stats alone that it happened. Any real pipeline built on this tracker needs eith
 a re-ID step or manual QA on clips with a full-merge event, not just a check that
 track-ID *count* stayed at 2.
 
+**Process implication — this needs to be a standing rule, not a one-off fix:**
+this swap was only caught because a human (not the tooling) watched the actual
+footage and noticed the labels didn't match what they were seeing. Nothing in
+`track_2person_yolo.py`'s own output — frame counts, "2 people detected", even a
+consistent-looking small set of track IDs — would have flagged it on its own; a
+merge-then-split can produce output that *looks* clean in the stats while being
+wrong. **Any clip where detections drop to 1 person for a stretch (a full-occlusion
+merge event) needs a human to visually verify identity continuity across that gap
+before the tracked data is trusted** — this should be a required QA step in the
+capture pipeline, not something we only do when a mismatch happens to catch our
+eye. Automating this away later (via appearance-based re-ID) is possible but not
+yet built; until it is, treat human verification as mandatory for any clip with a
+merge event, not optional spot-checking.
+
 ## Sending the YOLO result into Blender
 
 `export_keypoints.py` dumps YOLO's raw per-frame, per-track 2D keypoints (pixel x, y,
