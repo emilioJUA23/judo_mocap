@@ -1,0 +1,13 @@
+.venv
+.venv/
+.venv_addon
+.venv_addon/
+*.mp4
+*.png
+*.pt
+*.json
+*.blend
+*.blend1
+recording_person0/
+recording_person1/
+saved_data/

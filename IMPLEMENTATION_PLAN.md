@@ -71,6 +71,22 @@ biggest unknown. Do not proceed to venue/hardware spend until this is answered.
       for any clip with a full-occlusion merge event** — a per-frame ID-count
       check alone isn't enough to catch this failure mode. Full writeup:
       `experiments/2d_tracking_test/README.md`.
+- [x] **Can FreeMoCap's Blender addon (`ajc27_freemocap_blender_addon`) even
+      hold 2 people in one scene?** Tested with real multi-person, multi-camera
+      footage (CMU Panoptic Studio, public dataset — see
+      `experiments/multiperson_3d_test/README.md`), not a synthetic stand-in.
+      **Result: the underlying mechanism works** — bypassing the addon's
+      single-person-oriented entrypoint (which force-clears the whole scene on
+      every call) and driving its `MainController` directly per person
+      produces two correctly separated, non-colliding rigs in one file. **But
+      3 real bugs are still open**: both people get independently re-centered
+      to the same world origin (losing their true relative positions), and
+      one rig renders inverted/upside-down with anatomically broken legs —
+      likely because our placeholder heel/toe geometry (needed since we have
+      no real foot tracking) uses a fixed world-axis offset instead of each
+      person's actual facing direction. Not fixed yet — deliberately parked
+      to revisit once we're designing the real pipeline rather than iterating
+      on found footage.
 - [ ] Install FreeMoCap from the vendored clone (`freemocap/`) on the dev machine,
       following its README quickstart (`pip install -e .`, Python 3.12 conda env).
 - [ ] Run the stock single-camera / webcam demo to confirm the toolchain works at all
