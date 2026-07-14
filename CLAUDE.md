@@ -23,6 +23,14 @@ preparation.
   space/session prep, calibration procedure, software setup, capture protocol,
   processing pipeline, and known risks specific to judo (two-person contact,
   occlusion, throw speed).
+- `PHYSICAL_TEST_PREP.md` — action-oriented checklist to work through before the
+  first real multi-camera capture session (shopping list, venue/camera setup,
+  calibration procedure, session plan, processing QA). Distilled from
+  `IMPLEMENTATION_PLAN.md` plus everything learned in `experiments/`.
+- `experiments/` — spikes run against found footage / public sample datasets
+  (no physical capture yet). Each subfolder has its own README with what was
+  tested and what was found; `2d_tracking_test/` in particular has the evidence
+  behind most of the two-person tracking risk assessments elsewhere in this repo.
 - (future) our own capture/processing scripts, session data, and Blender outputs
   should live outside `freemocap/`, e.g. in `sessions/`, `scripts/`, `blender/` —
   create these as the POC materializes, don't pre-create empty scaffolding.
