@@ -1,0 +1,15 @@
+.venv
+.venv/
+__pycache__/
+*.pyc
+*.mp4
+*.png
+*.pt
+*.json
+!identity_map.json
+*.blend
+*.blend1
+all20_cams/
+tracked_videos/
+recording_*/
+saved_data/

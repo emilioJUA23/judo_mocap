@@ -1,0 +1,77 @@
+{
+  "cam01": {
+    "Bob": [
+      {"start": 0, "end": 384, "track_id": "1"},
+      {"start": 398, "end": 517, "track_id": "9"}
+    ],
+    "John": [
+      {"start": 61, "end": 93, "track_id": "2"},
+      {"start": 103, "end": 322, "track_id": "8"},
+      {"start": 336, "end": 384, "track_id": "9"},
+      {"start": 398, "end": 517, "track_id": "1"}
+    ],
+    "unclear": [
+      {"start": 0, "end": 61, "note": "John: too messy, flickering IDs, before he stabilizes"},
+      {"start": 93, "end": 103, "note": "John: gap between id2 and id8"},
+      {"start": 322, "end": 336, "note": "John: gap between id8 and id9"},
+      {"start": 384, "end": 398, "note": "both: full entanglement/merge during level-change"}
+    ]
+  },
+  "cam05": {
+    "Bob": [
+      {"start": 1, "end": 127, "track_id": "2"},
+      {"start": 132, "end": 517, "track_id": "9"}
+    ],
+    "John": [
+      {"start": 1, "end": 195, "track_id": "1"},
+      {"start": 212, "end": 251, "track_id": "11"},
+      {"start": 285, "end": 438, "track_id": "13"},
+      {"start": 454, "end": 517, "track_id": "18"}
+    ],
+    "unclear": [
+      {"start": 127, "end": 132, "note": "Bob: gap between id2 and id9"},
+      {"start": 195, "end": 212, "note": "John: gap between id1 and id11"},
+      {"start": 251, "end": 285, "note": "John: gap between id11 and id13"},
+      {"start": 404, "end": 405, "note": "id17: spurious detection, entanglement artifact, not a real 3rd person"},
+      {"start": 438, "end": 454, "note": "John: gap between id13 and id18"},
+      {"start": 517, "end": 518, "note": "both: fuse into one detection at final frame"}
+    ],
+    "background_ids": ["3", "4", "12"]
+  },
+  "cam07": {
+    "Bob": [
+      {"start": 1, "end": 517, "track_id": "3"}
+    ],
+    "John": [
+      {"start": 1, "end": 180, "track_id": "1"},
+      {"start": 187, "end": 517, "track_id": "8"}
+    ],
+    "unclear": [
+      {"start": 180, "end": 187, "note": "John: gap between id1 and id8"}
+    ],
+    "background_ids": ["2", "7", "13"],
+    "review_caveat": "Footage quality/angle makes this camera hard to read clearly; no entanglement spotted, but reviewer flagged possible missed occlusion events -- worth a second pass if this camera's data looks off downstream."
+  },
+  "cam16": {
+    "Bob": [
+      {"start": 0, "end": 215, "track_id": "1"},
+      {"start": 253, "end": 477, "track_id": "13"},
+      {"start": 484, "end": 517, "track_id": "32"}
+    ],
+    "John": [
+      {"start": 0, "end": 131, "track_id": "2"},
+      {"start": 140, "end": 364, "track_id": "10"},
+      {"start": 383, "end": 386, "track_id": "24"},
+      {"start": 386, "end": 402, "track_id": "27"},
+      {"start": 402, "end": 517, "track_id": "24"}
+    ],
+    "unclear": [
+      {"start": 131, "end": 140, "note": "John: gap between id2 and id10"},
+      {"start": 215, "end": 253, "note": "Bob: gap between id1 and id13"},
+      {"start": 364, "end": 383, "note": "both: entanglement -- id10/id24 overlap and flicker during this window"},
+      {"start": 477, "end": 484, "note": "Bob: gap between id13 and id32"}
+    ],
+    "background_ids": ["3", "9", "15", "22", "23", "29"],
+    "review_caveat": "Reviewer noted this camera has far more background-person contamination (6 distinct background track IDs) than cam01/cam05/cam07 -- directly explains why earlier automatic-association renders using this camera looked off."
+  }
+}
